@@ -1,3 +1,14 @@
+# Busnes-app fork (Krotri)
+
+This fork builds Maddy for KyPost's hosted MX; upstream's guide follows below and still describes the
+source. The fork's own files follow the DOX framework: this file and every child AGENTS.md on the
+path to a file you edit are binding for it; read them before editing and update the owning one after
+a contract change. Do not modify upstream source on the `krotri` branch.
+
+## Child DOX Index
+
+- `krotri/AGENTS.md` - the `kypost-maddy` image build, its pinned toolchain, hash contract and CI.
+
 # AGENTS.md — Maddy Mail Server
 
 ## Architecture
