@@ -1,0 +1,17 @@
+version: 2
+
+# Only the krotri CI's actions. Go modules and the krotri/Dockerfile toolchain are deliberately not
+# updated by Dependabot: any change there changes the engine's bytes, which KyPost pins
+# (krotri/README.md, "Upstream sync and toolchain").
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(ci)"

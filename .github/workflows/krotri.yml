@@ -1,0 +1,109 @@
+name: krotri
+
+# The Busnes-app build of Maddy for KyPost's MX (krotri/README.md). Builds the engine from source
+# with the pinned toolchain in krotri/Dockerfile, refuses any binary other than the one KyPost
+# qualified, runs upstream's tests, and on the krotri branch publishes and attests
+# ghcr.io/busnes-app/kypost-maddy:<sha>, the base ky-kubernetes' hosted-build admits.
+on:
+  push:
+    branches: [krotri]
+  pull_request:
+    branches: [krotri]
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Upstream unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -q -f krotri/Dockerfile --target test -t kypost-maddy-test:ci .
+      # Offline, in the pinned toolchain the engine is built with.
+      - name: Unit and module tests
+        run: docker run --rm --network none -e GOPROXY=off kypost-maddy-test:ci go test ./...
+      - name: Integration tests
+        run: docker run --rm --network none -e GOPROXY=off -w /src/tests kypost-maddy-test:ci ./run.sh
+
+  image:
+    name: Engine image reproduces the qualified binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # compile.sh inside the build already refuses other bytes; these check the image as shipped.
+      - run: docker build -q -f krotri/Dockerfile -t kypost-maddy:ci .
+      - name: The image carries the qualified binary, BusyBox for the MX init, and runs as 1000
+        run: |
+          set -euo pipefail
+          want=$(cat krotri/maddy.sha256)
+          got=$(docker run --rm --network none --entrypoint sha256sum kypost-maddy:ci /maddy | cut -d' ' -f1)
+          [ "$got" = "$want" ] || { echo "::error::/maddy is sha256:$got, want sha256:$want"; exit 1; }
+          docker run --rm --network none kypost-maddy:ci | head -n1 | grep -qx "$(cat .version) linux/amd64 go1.26.3"
+          docker run --rm --network none --entrypoint sh kypost-maddy:ci -c 'for c in install chown chmod mkdir; do command -v "$c" >/dev/null; done'
+          [ "$(docker inspect -f '{{.Config.User}}' kypost-maddy:ci)" = 1000:1000 ]
+          [ "$(docker run --rm --network none --entrypoint stat kypost-maddy:ci -c '%a %u' /maddy)" = '555 0' ]
+      - run: docker save kypost-maddy:ci | gzip >kypost-maddy.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-image
+          path: kypost-maddy.tar.gz
+          retention-days: 7
+
+  # Publishes the image CI tested, only for pushes to krotri and only after every job passed,
+  # with no checkout or build of its own. A pull request never reaches this job.
+  publish:
+    needs: [tests, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/krotri'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-image
+      - run: docker load <kypost-maddy.tar.gz
+      - env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - id: push
+        run: |
+          set -euo pipefail
+          name=ghcr.io/busnes-app/kypost-maddy
+          docker tag kypost-maddy:ci "$name:$GITHUB_SHA"
+          docker push -q "$name:$GITHUB_SHA"
+          digest=$(docker buildx imagetools inspect "$name:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          echo "name=$name" >>"$GITHUB_OUTPUT"
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # Verified the way hosted-build's admit does, so a usable attestation, not just a present one.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAME: ${{ steps.push.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          gh attestation verify "oci://$NAME@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/krotri.yml" \
+            --source-ref refs/heads/krotri --source-digest "$GITHUB_SHA"
