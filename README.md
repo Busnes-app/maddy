@@ -1,5 +1,5 @@
 > **Busnes-app fork.** This fork builds Maddy for KyPost's hosted MX (the `kypost-maddy` image).
-> The `krotri` branch is upstream `v0.9.5`, unmodified, plus build files. See [krotri/README.md](krotri/README.md).
+> The `krotri` branch is upstream `v0.9.8`, unmodified, plus build files. See [krotri/README.md](krotri/README.md).
 > Upstream: [foxcpp/maddy](https://github.com/foxcpp/maddy).
 
 Maddy Mail Server
