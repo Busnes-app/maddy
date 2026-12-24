@@ -14,8 +14,8 @@ explanation is in `README.md` here.
 
 ## Local Contracts
 
-- The engine's sha256 is `maddy.sha256`, and it must equal KyPost-Server's pin (`6ea4b951…` for
-  Maddy 0.9.5). `compile.sh` refuses any other bytes. Change it only together with a KyPost
+- The engine's sha256 is `maddy.sha256`, and it must equal KyPost-Server's pin (`c4f9fe43…` for
+  Maddy 0.9.8). `compile.sh` refuses any other bytes. Change it only together with a KyPost
   requalification (README, "Upstream sync and toolchain").
 - Every toolchain input in `Dockerfile` (image digests, apk versions) is pinned. A bump is a
   reviewed change proven by a matching hash, never a Dependabot update.
