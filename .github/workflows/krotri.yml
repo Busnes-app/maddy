@@ -53,7 +53,7 @@ jobs:
           want=$(cat krotri/maddy.sha256)
           got=$(docker run --rm --network none --entrypoint sha256sum kypost-maddy:ci /maddy | cut -d' ' -f1)
           [ "$got" = "$want" ] || { echo "::error::/maddy is sha256:$got, want sha256:$want"; exit 1; }
-          docker run --rm --network none kypost-maddy:ci | head -n1 | grep -qx "$(cat .version) linux/amd64 go1.26.3"
+          docker run --rm --network none kypost-maddy:ci | head -n1 | grep -qx "$(cat .version) linux/amd64 go1.27.4"
           docker run --rm --network none --entrypoint sh kypost-maddy:ci -c 'for c in install chown chmod mkdir; do command -v "$c" >/dev/null; done'
           [ "$(docker inspect -f '{{.Config.User}}' kypost-maddy:ci)" = 1000:1000 ]
           [ "$(docker run --rm --network none --entrypoint stat kypost-maddy:ci -c '%a %u' /maddy)" = '555 0' ]

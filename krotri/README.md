@@ -7,15 +7,15 @@ report Maddy bugs there.
 
 ## What is here
 
-- `krotri` (the build branch) is upstream tag `v0.9.5`, unchanged, plus files that only build it:
+- `krotri` (the build branch) is upstream tag `v0.9.8`, unchanged, plus files that only build it:
   `krotri/`, `.github/workflows/krotri.yml`, `.github/dependabot.yml`, `CLAUDE.md`, and short notes
   at the top of `README.md` and `AGENTS.md`. No upstream source file is modified.
 - `krotri/Dockerfile` compiles `./cmd/maddy` with upstream's own `build.sh --static`, in a pinned
-  toolchain: Go 1.26.3 (`golang:1.26.3-alpine`'s `/usr/local/go`) on Alpine 3.24 with
-  `gcc=15.2.0-r5`, `musl-dev=1.2.6-r3` and `binutils=2.45.1-r1`. That reproduces upstream's
-  `maddy-0.9.5-x86_64-linux-musl` release binary byte for byte.
+  toolchain: Go 1.27.4 (`golang:1.27.4-alpine`'s `/usr/local/go`) on Alpine 3.25 with
+  `gcc=15.2.0-r9`, `musl-dev=1.2.6-r7` and `binutils=2.45.1-r1`. That reproduces upstream's
+  `maddy-0.9.8-x86_64-linux-musl` release binary byte for byte.
 - `krotri/compile.sh` runs the build offline and refuses any binary whose sha256 is not
-  `krotri/maddy.sha256` (`6ea4b951…`). That is the hash KyPost's launcher
+  `krotri/maddy.sha256` (`c4f9fe43…`). That is the hash KyPost's launcher
   (`scripts/start-receiving.sh`) checks before it executes the engine, so the image cannot carry
   any other bytes.
 - The image is BusyBox (pinned by digest) plus `/maddy` (root-owned, 0555), the GPL text at
